@@ -185,9 +185,15 @@ pub(super) fn push_escaped_chunk(text: &mut String, chunk: &str, escape: bool, a
 
 /// Whether `s`, following an `&`, completes an entity reference like `&amp;`.
 fn starts_entity(s: &str) -> bool {
-    let body = s.strip_prefix('#').unwrap_or(s);
-    let len = body.find(';').unwrap_or(0);
-    len > 0 && body[..len].bytes().all(|b| b.is_ascii_alphanumeric())
+    // the longest, `&CounterClockwiseContourIntegral;`, has 31 characters:
+    // looking further would scan the rest of the text from every `&`
+    const MAX_LEN: usize = 32;
+    let body = s.strip_prefix('#').unwrap_or(s).as_bytes();
+    let window = &body[..body.len().min(MAX_LEN + 1)];
+    window
+        .iter()
+        .position(|&b| b == b';')
+        .is_some_and(|len| len > 0 && window[..len].iter().all(u8::is_ascii_alphanumeric))
 }
 
 /// Escapes a trailing `!` so the `[` written right after it
@@ -775,6 +781,20 @@ pub fn html_escape(text: &str) -> String {
 mod tests {
 
     use super::*;
+
+    #[test]
+    fn test_entity_lookahead_is_bounded() {
+        assert!(starts_entity("CounterClockwiseContourIntegral; x"));
+        assert!(starts_entity("#x1F600;"));
+        assert!(!starts_entity(&format!("{};", "a".repeat(40))));
+        // each `&` used to scan the rest of the text for a `;`
+        let text = "a&".repeat(500_000);
+        let started = std::time::Instant::now();
+        let mut out = String::new();
+        push_normalized_text(&mut out, &text, FormatOpts::new());
+        assert_eq!(out, text);
+        assert!(started.elapsed().as_secs() < 2, "{:?}", started.elapsed());
+    }
 
     #[test]
     fn test_escape_text() {
