@@ -623,13 +623,25 @@ pub(super) fn is_exact_marker_end(tail: &str, marker: &str) -> bool {
     !prefix.bytes().rev().take_while(|&b| b == b'\\').count() % 2 != 0
 }
 
+/// [`html_escape`] for a link destination, whose `&` is only escaped where
+/// Markdown would read an entity: `?a=1&b=2` stays as it is.
+fn escape_url_entities(dest: &str) -> String {
+    let mut parts = dest.split('&');
+    let mut escaped = parts.next().map(html_escape).unwrap_or_default();
+    for part in parts {
+        escaped.push_str(if starts_entity(part) { "&amp;" } else { "&" });
+        escaped.push_str(&html_escape(part));
+    }
+    escaped
+}
+
 /// Formats a Markdown link destination and writes it directly to the buffer.
 pub(super) fn push_md_url(text: &mut String, dest: &str) {
     let mut balance: i32 = 0;
     let mut needs_wrap = false;
     let mut has_backslash = false;
 
-    let dest = &html_escape(dest);
+    let dest = &escape_url_entities(dest);
 
     for &b in dest.as_bytes() {
         match b {

@@ -1039,6 +1039,12 @@ Another Paragraph";
             r"[x](<https://e.com/a%0Db>)",
         );
 
+        // `&` is only escaped where it would start an entity
+        html_2md_compare(
+            "<p><a href=\"/?a=1&amp;b=2&amp;copy;&amp;amp;c\">x</a></p>",
+            "[x](/?a=1&b=2&amp;copy;&amp;amp;c)",
+        );
+
         // a backslash is doubled in either form: `\>` would escape the
         // wrapper's closing `>`, `\*` would lose the backslash
         html_2md_compare("<p><a href=\"a b\\\">x</a></p>", "[x](<a b\\\\>)");
